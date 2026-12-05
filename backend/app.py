@@ -1,5 +1,7 @@
 import os
 import re
+import secrets
+import time
 import uuid
 from functools import wraps
 from pathlib import Path
@@ -24,6 +26,9 @@ ALLOWED_UPLOADS = {
     "video/webm": ".webm",
     "video/quicktime": ".mov",
 }
+LOGIN_ATTEMPTS = {}
+LOGIN_ATTEMPT_WINDOW_SECONDS = 10 * 60
+LOGIN_ATTEMPT_LIMIT = 10
 
 app = Flask(__name__)
 secret_key = os.environ.get("SECRET_KEY")
@@ -31,7 +36,7 @@ if not secret_key:
     raise RuntimeError("SECRET_KEY environment variable is required")
 app.secret_key = secret_key
 app.config.update(
-    MAX_CONTENT_LENGTH=50 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=500 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
@@ -51,6 +56,16 @@ def reject_cross_origin_mutations():
             origin_host = origin.lower().split("//", 1)[-1].rstrip("/")
             if origin_host != host.lower():
                 return jsonify({"success": False, "message": "Cross-origin request rejected"}), 403
+        if request.path not in {
+            "/api/login",
+            "/api/register",
+            "/api/logout",
+            "/api/csrf",
+        }:
+            csrf_token = session.get("csrf_token")
+            submitted_token = request.headers.get("X-CSRF-Token", "")
+            if not csrf_token or not submitted_token or not secrets.compare_digest(csrf_token, submitted_token):
+                return jsonify({"success": False, "message": "Invalid security token"}), 403
 
 
 @app.after_request
@@ -59,8 +74,22 @@ def add_security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
+    if request.path.startswith("/api/") or request.path in {"/dashboard", "/login.html"}:
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+    if os.environ.get("COOKIE_SECURE", "false").lower() == "true":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
+
+
+@app.get("/api/csrf")
+def csrf_token():
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return jsonify({"success": True, "csrfToken": token})
 
 
 def login_required(view):
@@ -109,10 +138,14 @@ def register():
 
     if len(username) < 3:
         return jsonify({"success": False, "message": "Username must be at least 3 characters"}), 400
+    if len(username) > 80:
+        return jsonify({"success": False, "message": "Username is too long"}), 400
     if not EMAIL_PATTERN.fullmatch(email) or len(email) > 254:
         return jsonify({"success": False, "message": "A valid email address is required"}), 400
     if len(password) < 12:
         return jsonify({"success": False, "message": "Password must be at least 12 characters"}), 400
+    if len(password) > 1024:
+        return jsonify({"success": False, "message": "Password is too long"}), 400
 
     try:
         with get_connection() as connection:
@@ -146,6 +179,17 @@ def login():
     data = request.get_json(silent=True) or {}
     identifier = str(data.get("identifier", data.get("username", ""))).strip().lower()
     password = str(data.get("password", ""))
+    if len(identifier) > 254 or len(password) > 1024:
+        return jsonify({"success": False, "message": "Invalid username or password"}), 400
+
+    now = time.monotonic()
+    key = f"{request.remote_addr}:{identifier}"
+    attempts = LOGIN_ATTEMPTS.get(key)
+    if attempts and attempts["expires"] <= now:
+        LOGIN_ATTEMPTS.pop(key, None)
+        attempts = None
+    if attempts and attempts["count"] >= LOGIN_ATTEMPT_LIMIT:
+        return jsonify({"success": False, "message": "Too many login attempts. Try again later."}), 429
 
     with get_connection() as connection:
         user = connection.execute(
@@ -154,6 +198,8 @@ def login():
         ).fetchone()
 
     if not user:
+        attempts = LOGIN_ATTEMPTS.setdefault(key, {"count": 0, "expires": now + LOGIN_ATTEMPT_WINDOW_SECONDS})
+        attempts["count"] += 1
         return jsonify({"success": False, "message": "Invalid username or password"}), 401
 
     stored_password = user["password"]
@@ -164,7 +210,11 @@ def login():
     )
 
     if not password_matches:
+        attempts = LOGIN_ATTEMPTS.setdefault(key, {"count": 0, "expires": now + LOGIN_ATTEMPT_WINDOW_SECONDS})
+        attempts["count"] += 1
         return jsonify({"success": False, "message": "Invalid username or password"}), 401
+
+    LOGIN_ATTEMPTS.pop(key, None)
 
     if not stored_password.startswith(("scrypt:", "pbkdf2:", "argon2:")):
         with get_connection() as connection:
@@ -269,11 +319,12 @@ def topics():
 def stats():
     with get_connection() as connection:
         member_count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        story_count = connection.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
     return jsonify({
         "success": True,
         "stats": {
-            "members": 12000 + member_count,
-            "ideas_shared_this_week": 1248,
+            "members": member_count,
+            "stories_shared": story_count,
         },
     })
 
@@ -302,6 +353,8 @@ def posts():
 def create_post():
     content = str(request.form.get("content", "")).strip()
     media = request.files.get("media")
+    if len(content) > 500:
+        return jsonify({"success": False, "message": "Post content is too long"}), 400
     if not content and not media:
         return jsonify({"success": False, "message": "Add text or a photo/video to your post"}), 400
     media_url = None
@@ -311,6 +364,18 @@ def create_post():
         extension = ALLOWED_UPLOADS.get(media_type)
         if not extension:
             return jsonify({"success": False, "message": "Only images and MP4, WebM, or MOV videos are supported"}), 400
+        header = media.stream.read(12)
+        media.stream.seek(0)
+        valid_signature = (
+            (media_type == "image/jpeg" and header.startswith(b"\xff\xd8\xff"))
+            or (media_type == "image/png" and header.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (media_type == "image/gif" and header[:6] in {b"GIF87a", b"GIF89a"})
+            or (media_type == "image/webp" and header[:4] == b"RIFF" and header[8:12] == b"WEBP")
+            or (media_type in {"video/mp4", "video/quicktime"} and len(header) >= 12 and header[4:8] == b"ftyp")
+            or (media_type == "video/webm" and header[:4] == b"\x1a\x45\xdf\xa3")
+        )
+        if not valid_signature:
+            return jsonify({"success": False, "message": "The uploaded file content is not valid"}), 400
         filename = f"{uuid.uuid4().hex}{extension}"
         safe_name = secure_filename(filename)
         media.save(UPLOADS_DIR / safe_name)
@@ -459,6 +524,7 @@ def events():
                    MAX(CASE WHEN event_attendees.user_id = ? THEN 1 ELSE 0 END) AS attending
             FROM events
             LEFT JOIN event_attendees ON event_attendees.event_id = events.id
+            WHERE datetime(events.event_date) >= datetime('now', 'localtime')
             GROUP BY events.id
             ORDER BY events.event_date
             """,

@@ -1,252 +1,270 @@
 let currentUser = null;
+let csrfToken = null;
+const nativeFetch = window.fetch.bind(window);
+
+function escapeHtml(value) {
+    return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+
+async function getCsrfToken() {
+    if (csrfToken) return csrfToken;
+    const response = await nativeFetch("/api/csrf");
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.message || "Could not start a secure session.");
+    csrfToken = data.csrfToken;
+    return csrfToken;
+}
 
 async function api(url, options = {}) {
-    const response = await fetch(url, options);
+    const headers = new Headers(options.headers || {});
+    const method = String(options.method || "GET").toUpperCase();
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+        headers.set("X-CSRF-Token", await getCsrfToken());
+    }
+    const response = await nativeFetch(url, { ...options, headers });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Request failed");
+    if (!response.ok) {
+        const error = new Error(data.message || "The request could not be completed.");
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
-function escapeHtml(value) {
-    return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+function showAlert(message, isError = false) {
+    const alert = document.getElementById("dashboard-alert");
+    alert.textContent = message;
+    alert.classList.toggle("error", isError);
+    alert.classList.add("visible");
+    window.clearTimeout(showAlert.timeout);
+    showAlert.timeout = window.setTimeout(() => alert.classList.remove("visible"), 5000);
 }
 
-async function initialize() {
-    try {
-        const me = await api("/api/me");
-        currentUser = me.user;
-        document.getElementById("dashboard-user").textContent = currentUser.username;
-        document.getElementById("dashboard-avatar").textContent = currentUser.username.charAt(0).toUpperCase();
-        await Promise.all([loadPosts(), loadNetwork(), loadEvents(), loadAnnouncements(), loadCulture(), loadProfile()]);
-    } catch (error) {
-        window.location.href = "/login.html";
-    }
+function formatDate(value) {
+    const date = new Date(value.replace(" ", "T"));
+    return Number.isNaN(date.getTime())
+        ? value
+        : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+function renderPosts(posts) {
+    const feed = document.getElementById("feed-list");
+    feed.innerHTML = posts.length ? posts.map(post => {
+        const mediaUrl = typeof post.media_url === "string" && /^\/uploads\/[A-Za-z0-9._-]+$/.test(post.media_url)
+            ? post.media_url
+            : "";
+        const media = mediaUrl && post.media_type?.startsWith("video/")
+            ? `<video class="post-media" controls preload="metadata" src="${escapeHtml(mediaUrl)}"></video>`
+            : mediaUrl
+                ? `<img class="post-media" src="${escapeHtml(mediaUrl)}" alt="Photo shared by ${escapeHtml(post.username)}" loading="lazy">`
+                : "";
+        return `<article class="feed-card panel">
+            <div class="feed-author"><span class="user-avatar small">${escapeHtml(post.username.slice(0, 1).toUpperCase())}</span>
+                <div><strong>${escapeHtml(post.username)}</strong><time>${escapeHtml(formatDate(post.created_at))}</time></div>
+            </div>
+            ${post.content ? `<p class="feed-copy">${escapeHtml(post.content)}</p>` : ""}
+            ${media}
+        </article>`;
+    }).join("") : '<p class="empty-note panel">No posts yet. Share the first story with your community.</p>';
 }
 
 async function loadPosts() {
     const data = await api("/api/posts");
-    const list = document.getElementById("feed-list");
-    list.innerHTML = data.posts.length ? data.posts.map(post => `
-        <article class="post-card">
-            <div class="post-author">${escapeHtml(post.username).charAt(0).toUpperCase()}</div>
-            <div>
-                <strong>${escapeHtml(post.username)}</strong>
-                <time>${escapeHtml(post.created_at)}</time>
-                <p>${escapeHtml(post.content)}</p>
-                ${post.media_url && post.media_type && post.media_type.startsWith("image/")
-                    ? `<img class="post-media" src="${escapeHtml(post.media_url)}" alt="Shared by ${escapeHtml(post.username)}" loading="lazy">`
-                    : ""}
-                ${post.media_url && post.media_type && post.media_type.startsWith("video/")
-                    ? `<video class="post-media" src="${escapeHtml(post.media_url)}" controls preload="metadata"></video>`
-                    : ""}
-            </div>
-        </article>
-    `).join("") : '<p class="empty-state">No posts yet. Start the conversation.</p>';
-}
-
-document.getElementById("post-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const content = document.getElementById("post-content").value.trim();
-    const media = document.getElementById("post-media").files[0];
-    if (!content && !media) return;
-    try {
-        await api("/api/posts", {
-            method: "POST",
-            body: new FormData(form),
-        });
-        form.reset();
-        document.getElementById("upload-name").textContent = "No file selected";
-        await loadPosts();
-    } catch (error) {
-        alert(error.message);
-    }
-});
-
-document.getElementById("post-media").addEventListener("change", event => {
-    document.getElementById("upload-name").textContent =
-        event.target.files[0] ? event.target.files[0].name : "No file selected";
-});
-
-let networkData = { followers: [], following: [] };
-
-async function loadNetwork() {
-    const data = await api("/api/network");
-    networkData = data;
-    document.getElementById("followers-count").textContent = data.followers.length;
-    document.getElementById("following-count").textContent = data.following.length;
-    renderNetwork("followers");
-    document.getElementById("follow-suggestions").innerHTML = data.suggestions.length
-        ? data.suggestions.map(person => `
-            <article class="person-card">
-                <span class="person-card-avatar">${escapeHtml(person.username).charAt(0).toUpperCase()}</span>
-                <strong>${escapeHtml(person.username)}</strong>
-                <button class="text-button" data-follow-id="${person.id}" type="button">Follow</button>
-            </article>
-        `).join("")
-        : '<p class="empty-state">You are following everyone for now.</p>';
-
-    document.querySelectorAll("[data-follow-id]").forEach(button => {
-        button.addEventListener("click", async () => {
-            await api(`/api/follow/${button.dataset.followId}`, {
-                method: "POST",
-            });
-            await loadNetwork();
-        });
-    });
-}
-
-function renderNetwork(type) {
-    const people = networkData[type];
-    document.getElementById("network-list").innerHTML = people.length
-        ? people.map(person => `
-            <article class="person-card">
-                <span class="person-card-avatar">${escapeHtml(person.username).charAt(0).toUpperCase()}</span>
-                <strong>${escapeHtml(person.username)}</strong>
-                <span class="person-card-label">${type === "followers" ? "Follows you" : "You follow them"}</span>
-            </article>
-        `).join("")
-        : `<p class="empty-state">No ${type} yet. Start by following someone below.</p>`;
+    renderPosts(data.posts);
 }
 
 async function loadEvents() {
     const data = await api("/api/events");
-    const list = document.getElementById("event-list");
-    list.innerHTML = data.events.length ? data.events.map(event => `
-        <article class="event-card">
-            <div class="event-date">
-                <strong>${new Date(event.event_date.replace(" ", "T")).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</strong>
-                <span>${new Date(event.event_date.replace(" ", "T")).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>
-            </div>
-            <div class="event-card-content">
-                <span class="event-category">${escapeHtml(event.category)}</span>
-                <h3>${escapeHtml(event.title)}</h3>
-                <p>${escapeHtml(event.description)}</p>
-                <div class="event-meta"><span>${escapeHtml(event.location)}</span><span>${event.attendees} attending</span></div>
-                <button class="button ${event.attending ? "button-dark" : "button-ghost"} event-rsvp" data-event-id="${event.id}" type="button">
-                    ${event.attending ? "Going" : "I’m interested"}
-                </button>
-            </div>
-        </article>
-    `).join("") : '<p class="empty-state">No events yet. Be the first to host one.</p>';
-
-    document.querySelectorAll(".event-rsvp").forEach(button => {
-        button.addEventListener("click", async () => {
-            await api(`/api/events/${button.dataset.eventId}/rsvp`, { method: "POST" });
-            await loadEvents();
-        });
-    });
+    const container = document.getElementById("event-list");
+    container.innerHTML = data.events.length ? data.events.map(event => `
+        <article class="event-card panel">
+            <div class="event-date"><span>${escapeHtml(formatDate(event.event_date))}</span><b>${escapeHtml(event.category)}</b></div>
+            <div class="event-details"><h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(event.description)}</p><span>⌖ ${escapeHtml(event.location)} · ${Number(event.attendees)} attending</span></div>
+            <button class="button ${event.attending ? "button-outline" : "button-dark"}" type="button" data-rsvp="${Number(event.id)}">${event.attending ? "Cancel RSVP" : "I’ll be there"}</button>
+        </article>`).join("") : '<p class="empty-note panel">No upcoming gatherings yet. Suggest one below.</p>';
 }
 
-document.getElementById("show-event-form").addEventListener("click", () => {
-    const form = document.getElementById("event-form");
-    form.hidden = !form.hidden;
-});
-
-document.getElementById("event-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    try {
-        await api("/api/events", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(values),
-        });
-        form.reset();
-        form.hidden = true;
-        await loadEvents();
-    } catch (error) {
-        alert(error.message);
-    }
-});
-
 async function loadCulture() {
-    const data = await api("/api/culture");
-    document.getElementById("culture-list").innerHTML = data.stories.map(story => `
-        <article class="culture-card culture-${escapeHtml(story.color)}">
-            <span>${escapeHtml(story.category)}</span>
-            <h3>${escapeHtml(story.title)}</h3>
-            <p>${escapeHtml(story.description)}</p>
-            <button class="text-button" type="button">Explore story <span aria-hidden="true">→</span></button>
-        </article>
-    `).join("");
+    const [culture, announcements] = await Promise.all([
+        api("/api/culture"),
+        api("/api/announcements")
+    ]);
+    document.getElementById("culture-grid").innerHTML = culture.stories.map((story, index) => `
+        <article class="culture-card culture-tone-${index % 4}">
+            <span>${escapeHtml(story.category)}</span><h3>${escapeHtml(story.title)}</h3><p>${escapeHtml(story.description)}</p>
+        </article>`).join("");
+    const announcementContainer = document.getElementById("announcements-list");
+    announcementContainer.innerHTML = announcements.announcements.length
+        ? announcements.announcements.map(item => `<article class="announcement">
+            <span>${escapeHtml(item.category)} · ${escapeHtml(formatDate(item.published_at))}</span>
+            <h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.content)}</p>
+        </article>`).join("")
+        : '<p class="empty-note">No community notes at the moment.</p>';
+}
+
+function renderPeople(containerId, people, showFollow) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = people.length ? people.map(person => `
+        <article class="person-card panel">
+            <span class="user-avatar small">${escapeHtml(person.username.slice(0, 1).toUpperCase())}</span>
+            <strong>${escapeHtml(person.username)}</strong>
+            ${showFollow ? `<button type="button" class="button button-outline" data-follow="${Number(person.id)}">Follow</button>` : ""}
+        </article>`).join("") : '<p class="empty-note">No one here just yet.</p>';
+}
+
+async function loadPeople() {
+    const data = await api("/api/network");
+    renderPeople("following-list", data.following, false);
+    renderPeople("suggestions-list", data.suggestions, true);
 }
 
 async function loadProfile() {
     const data = await api(`/api/profile/${currentUser.id}`);
     const profile = data.profile;
-    document.getElementById("profile-avatar").textContent = profile.display_name.charAt(0).toUpperCase();
+    document.getElementById("profile-avatar").textContent = profile.display_name.slice(0, 1).toUpperCase();
     document.getElementById("profile-display-name").textContent = profile.display_name;
     document.getElementById("profile-username").textContent = `@${profile.username}`;
-    document.getElementById("profile-user-id").textContent = profile.user_id;
-    document.getElementById("profile-followers").textContent = profile.followers;
-    document.getElementById("profile-following").textContent = profile.following;
+    document.getElementById("profile-bio-preview").textContent = profile.bio || "Add a little introduction about yourself.";
     document.getElementById("profile-name-input").value = profile.display_name;
     document.getElementById("profile-location-input").value = profile.location;
     document.getElementById("profile-bio-input").value = profile.bio;
 }
 
+async function initialize() {
+    try {
+        const data = await api("/api/me");
+        currentUser = data.user;
+        document.getElementById("dashboard-greeting").textContent = `Welcome, ${currentUser.username}`;
+        document.getElementById("dashboard-avatar").textContent = currentUser.username.slice(0, 1).toUpperCase();
+        await Promise.all([loadPosts(), loadEvents(), loadCulture(), loadPeople(), loadProfile()]);
+    } catch (error) {
+        if (error.status === 401) {
+            window.location.href = "/login.html";
+        } else {
+            showAlert(error.message, true);
+        }
+    }
+}
+
+document.querySelectorAll(".dashboard-nav-item").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".dashboard-nav-item").forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(".dashboard-view").forEach(view => view.classList.remove("active"));
+        button.classList.add("active");
+        document.getElementById(`view-${button.dataset.view}`).classList.add("active");
+        document.getElementById("dashboard-title").textContent = {
+            feed: "Your community, your place.",
+            events: "Make time to come together.",
+            culture: "Keep our stories alive.",
+            people: "Meet the people of Chorwet.",
+            profile: "Let the community know you."
+        }[button.dataset.view];
+    });
+});
+
+document.getElementById("post-media").addEventListener("change", event => {
+    document.getElementById("file-name").textContent =
+        event.target.files[0]?.name || "Up to 500 characters";
+});
+
+document.getElementById("post-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+        const data = await api("/api/posts", { method: "POST", body: new FormData(form) });
+        form.reset();
+        document.getElementById("file-name").textContent = "Up to 500 characters";
+        await loadPosts();
+        showAlert(data.message);
+    } catch (error) {
+        showAlert(error.message, true);
+    } finally {
+        submit.disabled = false;
+    }
+});
+
+document.getElementById("event-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+        const values = Object.fromEntries(new FormData(form));
+        await api("/api/events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(values)
+        });
+        form.reset();
+        await loadEvents();
+        showAlert("Your gathering suggestion has been added.");
+    } catch (error) {
+        showAlert(error.message, true);
+    } finally {
+        submit.disabled = false;
+    }
+});
+
+document.getElementById("event-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-rsvp]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const data = await api(`/api/events/${button.dataset.rsvp}/rsvp`, { method: "POST" });
+        await loadEvents();
+        showAlert(data.message);
+    } catch (error) {
+        showAlert(error.message, true);
+        button.disabled = false;
+    }
+});
+
+document.getElementById("suggestions-list").addEventListener("click", async event => {
+    const button = event.target.closest("[data-follow]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        const data = await api(`/api/follow/${button.dataset.follow}`, { method: "POST" });
+        await loadPeople();
+        showAlert(data.message);
+    } catch (error) {
+        showAlert(error.message, true);
+        button.disabled = false;
+    }
+});
+
 document.getElementById("profile-form").addEventListener("submit", async event => {
     event.preventDefault();
     const result = document.getElementById("profile-result");
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
+    const values = Object.fromEntries(new FormData(event.currentTarget));
     try {
-        await api("/api/profile", {
+        const data = await api("/api/profile", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(values),
+            body: JSON.stringify(values)
         });
-        result.textContent = "Profile updated.";
+        result.textContent = data.message;
         await loadProfile();
-        document.getElementById("dashboard-user").textContent = values.display_name;
-        document.getElementById("dashboard-avatar").textContent = values.display_name.charAt(0).toUpperCase();
     } catch (error) {
         result.textContent = error.message;
     }
 });
 
-async function loadAnnouncements() {
-    const data = await api("/api/announcements");
-    document.getElementById("announcement-list").innerHTML = data.announcements.length
-        ? data.announcements.map(item => `
-            <article class="announcement-card">
-                <span>${escapeHtml(item.category)}</span>
-                <h3>${escapeHtml(item.title)}</h3>
-                <p>${escapeHtml(item.content)}</p>
-                <time>${escapeHtml(item.published_at)}</time>
-            </article>
-        `).join("")
-        : '<p class="empty-state">No official announcements yet.</p>';
+async function logout(button) {
+    button.disabled = true;
+    try {
+        await api("/api/logout", { method: "POST" });
+        window.location.href = "/";
+    } catch (error) {
+        button.disabled = false;
+        showAlert(error.message, true);
+    }
 }
 
-document.querySelectorAll(".network-tab").forEach(button => {
-    button.addEventListener("click", () => {
-        document.querySelectorAll(".network-tab").forEach(tab => tab.classList.remove("active"));
-        button.classList.add("active");
-        renderNetwork(button.dataset.network);
-    });
-});
-
-document.querySelectorAll(".dashboard-nav-item").forEach(button => {
-    button.addEventListener("click", () => showView(button.dataset.view));
-});
-document.querySelectorAll("[data-view-target]").forEach(button => {
-    button.addEventListener("click", () => showView(button.dataset.viewTarget));
-});
-
-function showView(viewName) {
-    document.querySelectorAll(".dashboard-view").forEach(view => view.classList.remove("active"));
-    document.querySelectorAll(".dashboard-nav-item").forEach(button => {
-        button.classList.toggle("active", button.dataset.view === viewName);
-    });
-    document.getElementById(`view-${viewName}`).classList.add("active");
-}
-
-document.getElementById("dashboard-logout").addEventListener("click", async () => {
-    await api("/api/logout", { method: "POST" });
-    window.location.href = "/login.html";
-});
+document.getElementById("dashboard-logout").addEventListener("click", event => logout(event.currentTarget));
+document.getElementById("dashboard-logout-mobile").addEventListener("click", event => logout(event.currentTarget));
 
 initialize();

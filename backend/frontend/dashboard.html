@@ -2,150 +2,126 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard | Chorwet Common Place</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Your Chorwet Common Place community dashboard.">
+    <title>Community dashboard | Chorwet Common Place</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
 </head>
-<body class="dashboard-body">
+<body class="community-dashboard">
     <aside class="dashboard-sidebar">
-        <a class="brand dashboard-brand" href="/dashboard">
-            <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span>Chorwet</span>
+        <a class="brand" href="/" aria-label="Chorwet Common Place home">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Chorwet <b>Common Place</b></span>
         </a>
+        <p class="sidebar-label">YOUR COMMUNITY</p>
         <nav class="dashboard-nav" aria-label="Dashboard navigation">
-            <button class="dashboard-nav-item active" data-view="feed" type="button">Home</button>
-            <button class="dashboard-nav-item" data-view="friends" type="button">Followers</button>
-            <button class="dashboard-nav-item" data-view="events" type="button">Events</button>
-            <button class="dashboard-nav-item" data-view="announcements" type="button">Announcements</button>
-            <button class="dashboard-nav-item" data-view="culture" type="button">Culture &amp; heritage</button>
-            <button class="dashboard-nav-item" data-view="about" type="button">About</button>
-            <button class="dashboard-nav-item" data-view="profile" type="button">My profile</button>
+            <button class="dashboard-nav-item active" type="button" data-view="feed"><span>◷</span> Community feed</button>
+            <button class="dashboard-nav-item" type="button" data-view="events"><span>✳</span> Gatherings</button>
+            <button class="dashboard-nav-item" type="button" data-view="culture"><span>⌂</span> Our culture</button>
+            <button class="dashboard-nav-item" type="button" data-view="people"><span>♧</span> People</button>
+            <button class="dashboard-nav-item" type="button" data-view="profile"><span>◎</span> My profile</button>
         </nav>
-        <button class="button button-dark dashboard-logout" id="dashboard-logout" type="button">Log out</button>
+        <div class="sidebar-bottom">
+            <a href="/">← Back to home</a>
+            <button class="logout-button" id="dashboard-logout" type="button">Log out</button>
+        </div>
     </aside>
 
     <main class="dashboard-main">
         <header class="dashboard-header">
             <div>
-                <p class="dashboard-eyebrow">Your community</p>
-                <h1 id="dashboard-title">Good morning, <span id="dashboard-user">friend</span>.</h1>
+                <p class="eyebrow"><span></span> CHORWET COMMON PLACE</p>
+                <h1 id="dashboard-title">Your community, your place.</h1>
             </div>
-            <span class="dashboard-avatar" id="dashboard-avatar">C</span>
+            <div class="dashboard-user">
+                <span id="dashboard-greeting">Welcome</span>
+                <span class="user-avatar" id="dashboard-avatar">C</span>
+                <button class="logout-button header-logout" id="dashboard-logout-mobile" type="button">Log out</button>
+            </div>
         </header>
+        <p class="dashboard-alert" id="dashboard-alert" role="status" aria-live="polite"></p>
 
         <section class="dashboard-view active" id="view-feed">
-            <form class="post-composer" id="post-form">
-                <textarea id="post-content" name="content" rows="3" maxlength="500" placeholder="Share an idea, question, or update..."></textarea>
-                <div class="post-composer-actions">
-                    <label class="upload-button" for="post-media">Add photo/video</label>
-                    <input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime">
-                    <span class="upload-name" id="upload-name">No file selected</span>
-                    <button class="button button-primary" type="submit">Share post</button>
+            <div class="dashboard-section-heading">
+                <div><p class="eyebrow"><span></span> STAY CONNECTED</p><h2>Community feed</h2></div>
+                <p>Stories, ideas, and updates from people around Chorwet.</p>
+            </div>
+            <form class="composer panel" id="post-form">
+                <label for="post-content">What would you like to share?</label>
+                <textarea id="post-content" name="content" maxlength="500" rows="3" placeholder="A thought, a memory, or something happening in your neighborhood..."></textarea>
+                <div class="composer-footer">
+                    <label class="file-label" for="post-media">Add a photo or video <input id="post-media" name="media" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime"></label>
+                    <span class="file-name" id="file-name">Up to 500 characters</span>
+                    <button class="button button-primary" type="submit">Share with community <span aria-hidden="true">→</span></button>
                 </div>
             </form>
-            <div class="feed-list" id="feed-list"></div>
-        </section>
-
-        <section class="dashboard-view" id="view-friends">
-            <div class="section-title-row">
-                <h2>Your network</h2>
-                <div class="network-tabs">
-                    <button class="network-tab active" data-network="followers" type="button">Followers <span id="followers-count">0</span></button>
-                    <button class="network-tab" data-network="following" type="button">Following <span id="following-count">0</span></button>
-                </div>
-            </div>
-                <div class="people-grid" id="network-list"></div>
-                <h2>Find people to follow</h2>
-                <div class="people-grid" id="follow-suggestions"></div>
+            <div class="feed-list" id="feed-list"><p class="loading-note">Loading community posts...</p></div>
         </section>
 
         <section class="dashboard-view" id="view-events">
-            <div class="section-title-row">
-                <div>
-                    <p class="dashboard-eyebrow">Make plans together</p>
-                    <h2>Events near you</h2>
-                </div>
-                <button class="button button-primary" id="show-event-form" type="button">Host an event</button>
+            <div class="dashboard-section-heading">
+                <div><p class="eyebrow"><span></span> COME TOGETHER</p><h2>Upcoming gatherings</h2></div>
+                <p>Make time for stories, learning, and good company.</p>
             </div>
-            <form class="event-form" id="event-form" hidden>
-                <input name="title" placeholder="Event name" required>
-                <input name="location" placeholder="Where is it?" required>
-                <input name="event_date" type="datetime-local" required>
-                <select name="category">
-                    <option>Community</option>
-                    <option>Heritage</option>
-                    <option>Creative</option>
-                    <option>Learning</option>
-                </select>
-                <textarea name="description" rows="3" placeholder="Tell people what to expect..." required></textarea>
-                <button class="button button-dark" type="submit">Publish event</button>
-            </form>
-            <div class="event-grid" id="event-list"></div>
-        </section>
-
-        <section class="dashboard-view" id="view-announcements">
-            <div class="section-title-row">
-                <div>
-                    <p class="dashboard-eyebrow">From the team</p>
-                    <h2>Official announcements</h2>
-                </div>
-            </div>
-            <div class="announcement-list" id="announcement-list"></div>
+            <div class="event-list" id="event-list"><p class="loading-note">Loading gatherings...</p></div>
+            <details class="create-event panel">
+                <summary>Have an idea for a gathering?</summary>
+                <form id="event-form">
+                    <label>Event title<input name="title" maxlength="120" required></label>
+                    <label>What’s it about?<textarea name="description" maxlength="500" rows="3" required></textarea></label>
+                    <div class="form-row">
+                        <label>Where<input name="location" maxlength="160" required></label>
+                        <label>When<input name="event_date" type="datetime-local" required></label>
+                    </div>
+                    <label>Category<input name="category" maxlength="60" value="Community" required></label>
+                    <button class="button button-primary" type="submit">Suggest gathering</button>
+                </form>
+            </details>
         </section>
 
         <section class="dashboard-view" id="view-culture">
-            <div class="section-title-row">
-                <div>
-                    <p class="dashboard-eyebrow">Our shared story</p>
-                    <h2>Culture &amp; heritage</h2>
-                </div>
+            <div class="dashboard-section-heading">
+                <div><p class="eyebrow"><span></span> ROOTED IN OUR STORIES</p><h2>Culture lives here</h2></div>
+                <p>Explore the traditions, places, and creativity that make our community.</p>
             </div>
-            <p class="section-intro">Discover the language, places, food, and creative traditions that make Chorwet feel like home.</p>
-            <div class="culture-grid" id="culture-list"></div>
+            <div class="culture-grid" id="culture-grid"><p class="loading-note">Loading community stories...</p></div>
+            <div class="announcement-panel panel">
+                <p class="eyebrow"><span></span> COMMUNITY NOTES</p>
+                <div id="announcements-list"></div>
+            </div>
         </section>
 
-        <section class="dashboard-view" id="view-about">
-            <div class="about-card">
-                <p class="dashboard-eyebrow">Why we are here</p>
-                <h2>A common place for uncommon stories.</h2>
-                <p>Chorwet Common Place brings people together to share ideas, celebrate heritage, support local creativity, and make meaningful plans.</p>
-                <div class="about-values">
-                    <span><strong>Listen</strong> with curiosity</span>
-                    <span><strong>Share</strong> with generosity</span>
-                    <span><strong>Build</strong> with purpose</span>
-                </div>
+        <section class="dashboard-view" id="view-people">
+            <div class="dashboard-section-heading">
+                <div><p class="eyebrow"><span></span> STRONGER TOGETHER</p><h2>People of Chorwet</h2></div>
+                <p>Follow someone whose ideas or work inspire you.</p>
             </div>
-            <div class="pulse-card">
-                <span class="pulse-icon">✦</span>
-                <div>
-                    <p class="dashboard-eyebrow">Weekly community pulse</p>
-                    <h3>What is one tradition you hope the next generation keeps alive?</h3>
-                    <button class="button button-primary" data-view-target="feed" type="button">Share your thought</button>
-                </div>
+            <div class="people-columns">
+                <div><h3>People you follow</h3><div id="following-list" class="people-list"></div></div>
+                <div><h3>Meet someone new</h3><div id="suggestions-list" class="people-list"></div></div>
             </div>
         </section>
 
         <section class="dashboard-view" id="view-profile">
+            <div class="dashboard-section-heading">
+                <div><p class="eyebrow"><span></span> A LITTLE ABOUT YOU</p><h2>Your profile</h2></div>
+                <p>Help neighbors know who you are and what you care about.</p>
+            </div>
             <div class="profile-layout">
-                <div class="profile-hero">
+                <article class="profile-card panel">
                     <span class="profile-avatar" id="profile-avatar">C</span>
-                    <p class="dashboard-eyebrow">Your identity</p>
-                    <h2 id="profile-display-name">Your profile</h2>
-                    <p class="profile-username" id="profile-username">@username</p>
-                    <p class="profile-id">User ID: <strong id="profile-user-id">—</strong></p>
-                    <div class="profile-stats">
-                        <span><strong id="profile-followers">0</strong> followers</span>
-                        <span><strong id="profile-following">0</strong> following</span>
-                    </div>
-                </div>
-                <form class="profile-form" id="profile-form">
-                    <h3>Edit your profile</h3>
+                    <h3 id="profile-display-name">Community member</h3>
+                    <p id="profile-username">@member</p>
+                    <p id="profile-bio-preview">Your story will appear here.</p>
+                </article>
+                <form class="profile-form panel" id="profile-form">
+                    <h3>Edit your details</h3>
                     <label>Display name<input id="profile-name-input" name="display_name" maxlength="80" required></label>
-                    <label>Location<input id="profile-location-input" name="location" maxlength="80" placeholder="e.g. Chorwet"></label>
-                    <label>About you<textarea id="profile-bio-input" name="bio" maxlength="280" rows="5" placeholder="What are you curious about?"></textarea></label>
-                    <button class="button button-dark" type="submit">Save profile</button>
-                    <p class="profile-result" id="profile-result" role="status"></p>
+                    <label>Location<input id="profile-location-input" name="location" maxlength="80" placeholder="Your neighborhood or area"></label>
+                    <label>About you<textarea id="profile-bio-input" name="bio" maxlength="280" rows="4" placeholder="What are you interested in?"></textarea></label>
+                    <button class="button button-primary" type="submit">Save profile</button>
+                    <p id="profile-result" role="status" aria-live="polite"></p>
                 </form>
             </div>
         </section>

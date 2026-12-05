@@ -1,140 +1,139 @@
-const navToggle = document.querySelector(".nav-toggle");
-const navLinks = document.querySelector(".nav-links");
-
-if (navToggle && navLinks) {
-    navToggle.addEventListener("click", () => {
-        const isOpen = navLinks.classList.toggle("open");
-        navToggle.setAttribute("aria-expanded", String(isOpen));
-    });
-}
-
-async function loadAuthState() {
-    const authActions = document.getElementById("auth-actions");
-    if (!authActions) return;
-
-    try {
-        const response = await fetch("/api/me");
-        const data = await response.json();
-        if (data.success) {
-            authActions.innerHTML = `
-                <span class="signed-in-name">Hello, ${escapeHtml(data.user.username)}</span>
-                <button class="button button-dark" id="logout-button" type="button">Log out</button>
-            `;
-            document.getElementById("logout-button").addEventListener("click", async () => {
-                await fetch("/api/logout", { method: "POST" });
-                window.location.href = "/dashboard";
-            });
-        }
-    } catch (error) {
-        // The public page remains usable if authentication cannot be reached.
-    }
-}
-
-async function loadStats() {
-    try {
-        const response = await fetch("/api/stats");
-        const data = await response.json();
-        if (!data.success) return;
-
-        const memberCount = document.getElementById("member-count");
-        const ideasCount = document.getElementById("ideas-count");
-        if (memberCount) {
-            memberCount.textContent = `${Number(data.stats.members).toLocaleString()}+`;
-        }
-        if (ideasCount) {
-            ideasCount.textContent = Number(data.stats.ideas_shared_this_week).toLocaleString();
-        }
-    } catch (error) {
-        // Keep the static fallback values shown in the HTML.
-    }
-}
-
-async function loadTopics() {
-    const topicList = document.querySelector(".topic-list");
-    if (!topicList) return;
-
-    try {
-        const response = await fetch("/api/topics");
-        const data = await response.json();
-        if (!data.success) return;
-
-        topicList.innerHTML = data.topics.map((topic, index) => `
-            <a href="#circles"><span>${String(index + 1).padStart(2, "0")}</span>${escapeHtml(topic)}</a>
-        `).join("");
-    } catch (error) {
-        // Keep the static topic links if the endpoint is unavailable.
-    }
-}
+const nativeFetch = window.fetch.bind(window);
+const loginForm = document.getElementById("login-form");
+const menuToggle = document.getElementById("menu-toggle");
+const navLinks = document.getElementById("nav-links");
 
 function escapeHtml(value) {
-    return String(value)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#039;");
+    return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 }
 
-loadAuthState();
-loadStats();
-loadTopics();
-
-const loginForm = document.getElementById("login-form");
-
 if (loginForm) {
-    let authMode = "login";
+    let signupMode = false;
     const title = document.getElementById("auth-title");
     const description = document.getElementById("auth-description");
-    const submit = document.getElementById("auth-submit");
+    const kicker = document.getElementById("auth-kicker");
+    const emailField = document.getElementById("email-field");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const submitButton = document.getElementById("auth-submit");
     const modeToggle = document.getElementById("auth-mode-toggle");
     const modePrompt = document.getElementById("auth-mode-prompt");
     const modeAction = document.getElementById("auth-mode-action");
+    const result = document.getElementById("result");
+
+    function setSignupMode(enabled) {
+        signupMode = enabled;
+        title.textContent = signupMode ? "Join your community." : "Good to see you.";
+        description.textContent = signupMode
+            ? "Create an account to share stories and take part."
+            : "Log in to reconnect with your community.";
+        kicker.lastChild.textContent = signupMode ? " JOIN CHORWET" : " WELCOME BACK";
+        emailField.hidden = !signupMode;
+        emailInput.required = signupMode;
+        passwordInput.autocomplete = signupMode ? "new-password" : "current-password";
+        passwordInput.placeholder = signupMode ? "At least 12 characters" : "Your password";
+        submitButton.firstChild.textContent = signupMode ? "Create account " : "Log in ";
+        modePrompt.textContent = signupMode ? "Already a member?" : "New to Chorwet?";
+        modeAction.textContent = signupMode ? "Log in" : "Create an account";
+        result.textContent = "";
+        result.className = "auth-result";
+    }
 
     modeToggle.addEventListener("click", () => {
-        authMode = authMode === "login" ? "register" : "login";
-        const isRegister = authMode === "register";
-        title.textContent = isRegister ? "Create your account." : "Good to see you.";
-        description.textContent = isRegister
-            ? "Choose a username and password to join the conversation."
-            : "Enter your details to join the conversation.";
-        submit.innerHTML = isRegister
-            ? 'Create account <span aria-hidden="true">→</span>'
-            : 'Log in <span aria-hidden="true">→</span>';
-        modePrompt.textContent = isRegister ? "Already a member?" : "New to Chorwet Common Place?";
-        modeAction.textContent = isRegister ? "Log in" : "Create an account";
-        document.getElementById("email-field").hidden = !isRegister;
-        document.getElementById("identity-label").textContent = isRegister ? "Username" : "Username or email";
-        document.getElementById("username").autocomplete = isRegister ? "username" : "username";
-        document.getElementById("result").textContent = "";
+        setSignupMode(!signupMode);
+        document.getElementById("username").focus();
     });
 
-    loginForm.addEventListener("submit", async (event) => {
+    if (window.location.hash === "#join") setSignupMode(true);
+
+    loginForm.addEventListener("submit", async event => {
         event.preventDefault();
+        result.textContent = "";
+        result.className = "auth-result";
+        submitButton.disabled = true;
+        submitButton.firstChild.textContent = signupMode ? "Creating account..." : "Signing in...";
 
         const username = document.getElementById("username").value.trim();
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
-        const result = document.getElementById("result");
-
-        result.textContent = authMode === "register" ? "Creating account..." : "Signing in...";
+        const password = passwordInput.value;
+        const payload = signupMode
+            ? { username, email: emailInput.value.trim(), password }
+            : { identifier: username, password };
 
         try {
-            const response = await fetch(authMode === "register" ? "/api/register" : "/api/login", {
+            const response = await nativeFetch(signupMode ? "/api/register" : "/api/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(authMode === "register"
-                    ? { username, email, password }
-                    : { identifier: username, password })
+                body: JSON.stringify(payload)
             });
             const data = await response.json();
-            result.textContent = data.message;
-
-            if (data.success) {
-                submit.textContent = authMode === "register" ? "Account created" : "Logged in";
-                window.location.href = "/dashboard";
-            }
+            if (!response.ok) throw new Error(data.message || "Please check your details and try again.");
+            result.textContent = signupMode ? "Welcome to Chorwet. Taking you to your community..." : "You’re signed in. Taking you to your community...";
+            result.className = "auth-result success";
+            window.location.href = "/dashboard";
         } catch (error) {
-            result.textContent = "Unable to reach the server. Please try again.";
+            result.textContent = error.message || "Unable to reach the server. Please try again.";
+        } finally {
+            submitButton.disabled = false;
+            submitButton.firstChild.textContent = signupMode ? "Create account " : "Log in ";
         }
     });
+} else {
+    if (menuToggle && navLinks) {
+        menuToggle.addEventListener("click", () => {
+            const open = navLinks.classList.toggle("open");
+            menuToggle.setAttribute("aria-expanded", String(open));
+            menuToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+        });
+        navLinks.addEventListener("click", event => {
+            if (!event.target.closest("a")) return;
+            navLinks.classList.remove("open");
+            menuToggle.setAttribute("aria-expanded", "false");
+            menuToggle.setAttribute("aria-label", "Open menu");
+        });
+    }
+
+    async function loadHomeContent() {
+        const circlesContainer = document.getElementById("home-circles");
+        const postsContainer = document.getElementById("latest-posts");
+        const results = await Promise.allSettled([
+            nativeFetch("/api/circles").then(response => response.json()),
+            nativeFetch("/api/stats").then(response => response.json()),
+            nativeFetch("/api/posts").then(response => response.json())
+        ]);
+
+        if (results[0].status === "fulfilled" && results[0].value.success) {
+            circlesContainer.innerHTML = results[0].value.circles.map((circle, index) => `
+                <article class="circle-card circle-tone-${index % 3}">
+                    <span class="circle-number">0${index + 1} / COMMUNITY CIRCLE</span>
+                    <h3>${escapeHtml(circle.name)}</h3>
+                    <p>${escapeHtml(circle.description)}</p>
+                    <a href="/login.html#join">Find out more <span aria-hidden="true">→</span></a>
+                </article>`).join("");
+        } else {
+            circlesContainer.innerHTML = '<p class="empty-note">Community circles will appear here soon.</p>';
+        }
+
+        if (results[1].status === "fulfilled" && results[1].value.success) {
+            const stats = results[1].value.stats;
+            document.getElementById("member-count").textContent = Number(stats.members).toLocaleString();
+            document.getElementById("ideas-count").textContent = Number(stats.stories_shared).toLocaleString();
+        }
+
+        if (results[2].status === "fulfilled" && results[2].value.success) {
+            const posts = results[2].value.posts.slice(0, 3);
+            postsContainer.innerHTML = posts.length
+                ? posts.map(post => `
+                    <article class="latest-card">
+                        <p class="post-byline">Shared by ${escapeHtml(post.username)} <span>·</span> ${escapeHtml(post.created_at)}</p>
+                        <p class="post-copy">${escapeHtml(post.content || "Shared a community photo or video.")}</p>
+                        <a href="/login.html">Join this conversation <span aria-hidden="true">→</span></a>
+                    </article>`).join("")
+                : '<p class="empty-note">Be one of the first to share something with your community.</p>';
+        } else {
+            postsContainer.innerHTML = '<p class="empty-note">Community stories are temporarily unavailable.</p>';
+        }
+    }
+
+    loadHomeContent();
 }

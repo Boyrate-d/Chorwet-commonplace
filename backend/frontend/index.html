@@ -1,177 +1,136 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description"
-        content="Chorwet Common Place is a community for sharing ideas, meeting people, and learning together.">
-    <title>Chorwet Common Place - Ideas grow together</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Chorwet Common Place brings people together to share stories, celebrate culture, and strengthen community.">
+    <title>Chorwet Common Place | Our people, our stories</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="/styles.css">
 </head>
-
-<body>
+<body class="community-home">
     <header class="site-header">
-        <nav class="nav container" aria-label="Main navigation">
-            <a class="brand" href="index.html" aria-label="Chorwet Common Place home">
-                <span class="brand-mark" aria-hidden="true">
-                    <span></span><span></span><span></span>
-                </span>
-                <span>Chorwet Common Place</span>
+        <nav class="nav-shell container" aria-label="Main navigation">
+            <a class="brand" href="/" aria-label="Chorwet Common Place home">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Chorwet <b>Common Place</b></span>
             </a>
-
-            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">
+            <button class="menu-button" id="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
                 <span></span><span></span><span></span>
-                <span class="sr-only">Toggle menu</span>
             </button>
-
             <div class="nav-links" id="nav-links">
-                <a href="#discover">Discover</a>
-                <a href="#circles">Circles</a>
-                <a href="#about">About</a>
+                <a href="#about">Our place</a>
+                <a href="#circles">Community circles</a>
+                <a href="#stories">Stories</a>
             </div>
-
-            <div class="nav-actions" id="auth-actions">
-                <a class="button button-ghost" href="login.html">Log in</a>
-                <a class="button button-dark" href="login.html">Join the community</a>
+            <div class="nav-actions">
+                <a class="nav-login" href="/login.html">Log in</a>
+                <a class="button button-dark" href="/login.html#join">Join the community <span aria-hidden="true">→</span></a>
             </div>
         </nav>
     </header>
 
     <main>
         <section class="hero">
-            <div class="container hero-grid">
+            <div class="hero-pattern" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="container hero-inner">
                 <div class="hero-copy">
-                    <p class="eyebrow"><span></span> A community for curious minds</p>
-                    <h1>Good ideas grow <em>better</em> together.</h1>
-                    <p class="hero-lede">Join thoughtful conversations, share what you are learning, and find people who
-                        see the world a little differently.</p>
+                    <p class="eyebrow"><span></span> A shared home for Chorwet</p>
+                    <h1>Our people.<br>Our stories.<br><em>Our future.</em></h1>
+                    <p class="hero-lede">A welcoming place to meet, share what matters, celebrate our culture, and make good things happen together.</p>
                     <div class="hero-actions">
-                        <a class="button button-primary" href="login.html">
-                            Explore the community
-                            <span aria-hidden="true">→</span>
-                        </a>
-                        <a class="text-link" href="#discover">See what's happening <span aria-hidden="true">↓</span></a>
+                        <a class="button button-primary" href="/login.html#join">Find your place <span aria-hidden="true">→</span></a>
+                        <a class="text-link" href="#circles">Explore the community <span aria-hidden="true">↓</span></a>
                     </div>
-                    <div class="member-proof" aria-label="Community member count">
-                        <div class="avatar-stack" aria-hidden="true">
-                            <span class="avatar avatar-one">M</span>
-                            <span class="avatar avatar-two">J</span>
-                            <span class="avatar avatar-three">A</span>
-                        </div>
-                        <p><strong id="member-count">12,000+</strong><br>members learning together</p>
+                    <div class="community-stats" aria-label="Community at a glance">
+                        <div><strong id="member-count">Growing together</strong><span>community members</span></div>
+                        <div><strong id="ideas-count">Shared locally</strong><span>ideas and stories</span></div>
                     </div>
                 </div>
-
-                <div class="hero-visual" aria-label="Featured community conversation">
-                    <div class="orb orb-one"></div>
-                    <div class="orb orb-two"></div>
-                    <article class="feature-card">
-                        <div class="feature-card-head">
-                            <span class="topic-chip">CREATIVE PRACTICE</span>
-                            <button class="icon-button" type="button" aria-label="Save conversation">☆</button>
-                        </div>
-                        <h2>How do you keep your creative curiosity alive?</h2>
-                        <div class="conversation">
-                            <div class="conversation-person">
-                                <span class="person-avatar person-one">ER</span>
-                                <div>
-                                    <strong>Elena R.</strong>
-                                    <p>I started leaving one question on my desk each morning. It changed how I notice
-                                        the day.</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-footer">
-                            <div class="mini-avatars" aria-hidden="true">
-                                <span>ER</span><span>MK</span><span>+</span>
-                            </div>
-                            <span>28 thoughtful replies</span>
-                        </div>
-                    </article>
-                    <div class="floating-note note-top">
-                        <span class="note-icon">✦</span>
-                        <div><strong>Live conversation</strong>
-                            <p>Designing for belonging</p>
-                        </div>
+                <div class="hero-art" aria-label="Illustration of community gathering">
+                    <div class="art-sun"></div>
+                    <div class="art-land art-land-back"></div>
+                    <div class="art-land art-land-front"></div>
+                    <div class="art-card">
+                        <span class="art-card-label">A place to belong</span>
+                        <p>“A community grows stronger when every voice has a place.”</p>
+                        <span class="art-card-byline">Chorwet Common Place</span>
                     </div>
-                    <div class="floating-note note-bottom">
-                        <span class="pulse" aria-hidden="true"></span>
-                        <div><strong id="ideas-count">1,248</strong>
-                            <p>ideas shared this week</p>
-                        </div>
-                    </div>
+                    <div class="art-stamp" aria-hidden="true">TOGETHER<br>WE GROW</div>
                 </div>
             </div>
         </section>
 
-        <section class="community-strip" id="discover" aria-label="Community topics">
-            <div class="container strip-inner">
-                <p>Explore what people are talking about</p>
-                <div class="topic-list">
-                    <a href="#"><span>01</span> Creative work</a>
-                    <a href="#"><span>02</span> Personal growth</a>
-                    <a href="#"><span>03</span> Better systems</a>
-                    <a href="#"><span>04</span> Culture & ideas</a>
+        <section class="welcome-band" id="about">
+            <div class="container welcome-grid">
+                <p class="eyebrow"><span></span> More than a website</p>
+                <div>
+                    <h2>A common place for the things that <em>connect us.</em></h2>
+                    <p>Chorwet Common Place brings neighbors, families, makers, and young people together. Share a memory, find an event, meet someone new, or help shape what comes next.</p>
                 </div>
             </div>
         </section>
 
-        <section class="circles-section" id="circles">
+        <section class="circles-section section-pad" id="circles">
             <div class="container">
                 <div class="section-heading">
-                    <p class="eyebrow"><span></span> Find your people</p>
-                    <h2>Small circles.<br><em>Big conversations.</em></h2>
+                    <div><p class="eyebrow"><span></span> Get involved</p><h2>There’s room for <em>your story.</em></h2></div>
+                    <p>Start with what you care about. Find people who care about it too.</p>
                 </div>
-                <div class="circle-grid">
-                    <article class="circle-card circle-sage">
-                        <p class="circle-number">01</p>
-                        <h3>The Makers</h3>
-                        <p>For people turning ideas into things—art, products, books, and everything between.</p>
-                        <a href="login.html">Visit circle <span>→</span></a>
-                    </article>
-                    <article class="circle-card circle-blue">
-                        <p class="circle-number">02</p>
-                        <h3>Curious Minds</h3>
-                        <p>A place for generous questions, unexpected connections, and lifelong learning.</p>
-                        <a href="login.html">Visit circle <span>→</span></a>
-                    </article>
-                    <article class="circle-card circle-peach">
-                        <p class="circle-number">03</p>
-                        <h3>Good Work</h3>
-                        <p>Build a more thoughtful working life through honest talk and shared experience.</p>
-                        <a href="login.html">Visit circle <span>→</span></a>
-                    </article>
+                <div class="circle-grid" id="home-circles" aria-live="polite">
+                    <p class="loading-note">Finding your community circles...</p>
                 </div>
             </div>
         </section>
 
-        <section class="cta-section" id="about">
-            <div class="container cta-card">
+        <section class="stories-section section-pad" id="stories">
+            <div class="container stories-layout">
+                <div class="stories-intro">
+                    <p class="eyebrow"><span></span> Culture lives in us</p>
+                    <h2>Keep what matters.<br><em>Pass it on.</em></h2>
+                    <p>Our heritage is not just something we remember. It is something we share, practice, and carry into the future.</p>
+                    <a class="text-link" href="/login.html#join">Share a story <span aria-hidden="true">→</span></a>
+                </div>
+                <div class="story-cards">
+                    <article class="story-card story-sage"><span>01 / LIVING LANGUAGE</span><h3>The words we carry</h3><p>Share a saying, a phrase, or a name and the story it holds.</p></article>
+                    <article class="story-card story-peach"><span>02 / FOOD & MEMORY</span><h3>Recipes with roots</h3><p>Remember the meals and rituals that bring us together.</p></article>
+                    <article class="story-card story-blue"><span>03 / LAND & LEGACY</span><h3>Places that remember</h3><p>Celebrate the places that make Chorwet feel like home.</p></article>
+                    <article class="story-card story-coral"><span>04 / CRAFT & ART</span><h3>Made by hand</h3><p>Meet the people keeping creative traditions alive.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="latest-section section-pad">
+            <div class="container">
+                <div class="section-heading">
+                    <div><p class="eyebrow"><span></span> From our community</p><h2>What people are <em>sharing.</em></h2></div>
+                    <a class="text-link" href="/login.html">Join the conversation <span aria-hidden="true">→</span></a>
+                </div>
+                <div class="latest-grid" id="latest-posts" aria-live="polite">
+                    <p class="loading-note">Loading community stories...</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="join-section">
+            <div class="container join-card">
                 <p class="eyebrow"><span></span> Your place is here</p>
-                <h2>Come as you are.<br><em>Bring what you're curious about.</em></h2>
-                <a class="button button-primary" href="login.html">Create a free account <span>→</span></a>
+                <h2>Come as you are.<br><em>Let’s build together.</em></h2>
+                <a class="button button-primary" href="/login.html#join">Become a member <span aria-hidden="true">→</span></a>
             </div>
         </section>
     </main>
 
-    <footer>
+    <footer class="site-footer">
         <div class="container footer-inner">
-            <a class="brand" href="index.html">
-                <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-                <span>Chorwet Common Place</span>
+            <a class="brand" href="/">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Chorwet <b>Common Place</b></span>
             </a>
-            <p>Ideas grow when we share them.</p>
-            <p>© 2026 Chorwet Common Place</p>
+            <p>Our people, our stories, our future.</p>
+            <span>© 2026 Chorwet Common Place</span>
         </div>
     </footer>
-    <script src="script.js"></script>
+    <script src="/script.js"></script>
 </body>
-
 </html>
