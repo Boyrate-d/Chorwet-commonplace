@@ -21,6 +21,8 @@ if (loginForm) {
     const modePrompt = document.getElementById("auth-mode-prompt");
     const modeAction = document.getElementById("auth-mode-action");
     const result = document.getElementById("result");
+    const consent = document.getElementById("auth-consent");
+    const consentInput = document.getElementById("terms-consent");
 
     function setSignupMode(enabled) {
         signupMode = enabled;
@@ -31,6 +33,8 @@ if (loginForm) {
         kicker.lastChild.textContent = signupMode ? " JOIN CHORWET" : " WELCOME BACK";
         emailField.hidden = !signupMode;
         emailInput.required = signupMode;
+        consent.hidden = !signupMode;
+        consentInput.required = signupMode;
         passwordInput.autocomplete = signupMode ? "new-password" : "current-password";
         passwordInput.placeholder = signupMode ? "At least 12 characters" : "Your password";
         submitButton.firstChild.textContent = signupMode ? "Create account " : "Log in ";
@@ -57,7 +61,12 @@ if (loginForm) {
         const username = document.getElementById("username").value.trim();
         const password = passwordInput.value;
         const payload = signupMode
-            ? { username, email: emailInput.value.trim(), password }
+            ? {
+                username,
+                email: emailInput.value.trim(),
+                password,
+                termsAccepted: consentInput.checked
+            }
             : { identifier: username, password };
 
         try {

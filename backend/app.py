@@ -113,7 +113,6 @@ def dashboard():
         return send_from_directory(FRONTEND_DIR, "login.html")
     return send_from_directory(FRONTEND_DIR, "dashboard.html")
 
-
 @app.get("/<path:filename>")
 def static_files(filename):
     return send_from_directory(FRONTEND_DIR, filename)
@@ -136,6 +135,8 @@ def register():
     email = str(data.get("email", "")).strip().lower()
     password = str(data.get("password", ""))
 
+    if data.get("termsAccepted") is not True:
+        return jsonify({"success": False, "message": "You must accept the Terms and Privacy Policy"}), 400
     if len(username) < 3:
         return jsonify({"success": False, "message": "Username must be at least 3 characters"}), 400
     if len(username) > 80:

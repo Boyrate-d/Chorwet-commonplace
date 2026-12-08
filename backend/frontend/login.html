@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Join Chorwet Common Place</title>
+    <link rel="canonical" href="https://chorwetcommonplace.com/login.html">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
 </head>
@@ -35,6 +36,10 @@
             <label class="field">
                 <span>Password</span>
                 <input type="password" id="password" name="password" autocomplete="current-password" placeholder="Your password" required minlength="12" maxlength="1024">
+            </label>
+            <label class="auth-consent" id="auth-consent" hidden>
+                <input type="checkbox" id="terms-consent" name="terms-consent">
+                <span>I agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span>
             </label>
             <button class="button button-dark" type="submit" id="auth-submit">Log in <span aria-hidden="true">→</span></button>
             <p class="auth-result" id="result" role="status" aria-live="polite"></p>
