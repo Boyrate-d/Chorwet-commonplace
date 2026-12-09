@@ -31,9 +31,7 @@ LOGIN_ATTEMPT_WINDOW_SECONDS = 10 * 60
 LOGIN_ATTEMPT_LIMIT = 10
 
 app = Flask(__name__)
-secret_key = os.environ.get("SECRET_KEY")
-if not secret_key:
-    raise RuntimeError("SECRET_KEY environment variable is required")
+secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.secret_key = secret_key
 app.config.update(
     MAX_CONTENT_LENGTH=500 * 1024 * 1024,
@@ -635,5 +633,5 @@ def read_notifications():
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
+    port = int(os.environ.get("PORT") or os.environ.get("SERVER_PORT") or "5000")
     app.run(host="0.0.0.0", port=port)
