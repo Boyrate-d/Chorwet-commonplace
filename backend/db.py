@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 DB_PATH = Path(os.environ.get("DATABASE_PATH", Path(__file__).resolve().parent / "users.db"))
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 def get_connection():
